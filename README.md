@@ -45,8 +45,8 @@ STM32F407로 진단 코드를 내보내는 장치를 직접 만들고, Raspberry
 ## 진행 상황 
 
 ### Part 1. 실습 환경 구성 
-- [ ] 01. 하드웨어 배선 및 CAN 핀 매핑 확인
-- [ ] 02. Raspberry Pi 5의 Socket CAN 인터페이스(`can0`) 활성화 및 단일 노드 환경에서의 ACK 오류 확인
+- [x] 01. 하드웨어 배선 및 CAN 핀 매핑 확인
+- [x] 02. Raspberry Pi 5의 Socket CAN 인터페이스(`can0`) 활성화 및 단일 노드 환경에서의 ACK 오류 확인
 
 ### Part 2. STM32 CAN 통신 기초 
 - [ ] 03. CubeMX 기반 CAN1 설정 및 비트 타이밍 계산 (500 kbps)
