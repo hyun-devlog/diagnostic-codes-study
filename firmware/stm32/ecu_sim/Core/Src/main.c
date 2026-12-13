@@ -43,7 +43,9 @@
 CAN_HandleTypeDef hcan1;
 
 /* USER CODE BEGIN PV */
-
+CAN_TxHeaderTypeDef txHeader;                 // 보낼 프레임의 봉투 (ID, 길이 등)
+uint8_t txData[4] = {0x01, 0x02, 0x03, 0x04}; // 보낼 데이터 4 바이트 
+uint32_t txMailbox;                           // 어느 송신 메일박스에 들어갔는지 받아 올 변수
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -90,7 +92,15 @@ int main(void)
   MX_GPIO_Init();
   MX_CAN1_Init();
   /* USER CODE BEGIN 2 */
+  if (HAL_CAN_Start(&hcan1) != HAL_OK) {  // CAN을 초기화 모드에서 정상 모드로 전환 
+    Error_Handler();                      // 실패하면 여기서 멈춤 
+  }
 
+  txHeader.StdId = 0x321;                 // 11 Bit 표준 ID
+  txHeader.IDE = CAN_ID_STD;              // 표준 ID 사용 (확장 ID 아님)
+  txHeader.RTR = CAN_RTR_DATA;            //  데이터 프레임 (원격 요청 아님)
+  txHeader.DLC = 4;                       //  데이터 길이 4 바이트 
+  txHeader.TransmitGlobalTime = DISABLE; 
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -100,6 +110,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    if (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) > 0) {              // 빈 송신 메일박스가 있으면 
+      HAL_CAN_AddTxMessage(&hcan1, &txHeader, txData, &txMailbox);  // 프레임을 넣는다
+    }
+    txData[0]++;        // 첫 바이트를 1씩 늘려서, 받는 쪽에서 새 프레임인지 알 수 있게 
+    HAL_Delay(1000);    // 1초 대기
   }
   /* USER CODE END 3 */
 }

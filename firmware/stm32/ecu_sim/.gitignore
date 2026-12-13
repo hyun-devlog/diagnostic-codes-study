@@ -1,0 +1,10 @@
+build
+mx.scratch
+!.settings
+
+# IDE 설정 (Eclipse/CubeIDE)
+.settings/
+
+# VS Code: 공유할 파일만 남기기
+.vscode/*
+!.vscode/extensions.json
