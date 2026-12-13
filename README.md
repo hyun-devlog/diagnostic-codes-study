@@ -1,6 +1,6 @@
 # Diagnostic Code
 
-PC의 **POST Code**와 자동차의 **DTC(Diagnostic Trouble Code)**를 비교합니다. 
+PC의 **POST Code**와 자동차의 **DTC(Diagnostic Trouble Code)** 를 비교합니다. 
 STM32F407로 진단 코드를 내보내는 장치를 직접 만들고, Raspberry Pi 5로 읽어 보면서 두 진단 방식의 차이를 정리합니다.
 
 ## 왜 비교하나요?
