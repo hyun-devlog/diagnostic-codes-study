@@ -83,6 +83,11 @@ STM32F407로 진단 코드를 내보내는 장치를 직접 만들고, Raspberry
 - [ ] 22. (Optional) Service `0x02`: Freeze Frame 조회 구현 
 - [ ] 23. Flash 메모리 기반 DTC 비휘발성 저장 구현 및 POST Code와의 비교 분석
 
+### 나중에 추가
+
+- [ ] 워치독(IWDG) + 리셋 원인(RCC_CSR) — DTC 플래시 저장 이후
+- [ ] UDS (0x10, 0x3E, 0x19, 0x14, 0x22, 0x27) — 23단계 이후
+
 ---
 
 ## 디렉터리 구조 
