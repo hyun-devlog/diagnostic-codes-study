@@ -6,19 +6,19 @@
 
 ## 범위 
 
-| 범위 | 단계 | 우리 보드에서 하는 일 |
-|---|---|---|
-| 0x00 | 사용 안 함 | |
-| 0x01-0x0F | 코어 | 리셋 직후, HAL, 클럭 |
-| 0x04–0x0B | 예약: 리셋 원인 (워치독 단계에서 추가) | |
-| 0x0C–0x0F | 예약: 코어 | |
-| 0x10-0x1F | 기본 입출력 | GPIO, USART1 (POST 출력 자산) |
-| 0x20-0x2F | CAN | CAN1 설정, 버스 참여 |
-| 0x30-0x3F | 자체 검사 (예약) | 플래시의 DTC 저장 영역 검사 (이후 단계) |
-| 0x40-0x4F | 애플리케이션 (예약) | 수신 필터, 인터럽트, OBD-II 처리 (이후 단계) |
-| 0xAA | 부팅 완료 | 메인 루프 진입 |
-| 0xE0-0xEF | 에러 | 0xE + 실패한 단계의 앞자리 |
-| 0xFF | 사용 안 함 | |
+| 범위 | 단계 | 우리 보드에서 하는 일 | 상태 |
+|---|---|---|---|
+| 0x00 | 사용 안 함 | | |
+| 0x01-0x0F | 코어 | 리셋 직후, HAL, 클럭 | |
+| 0x04–0x0B | 예약: 리셋 원인 (워치독 단계에서 추가) | | |
+| 0x0C–0x0F | 예약: 코어 | | |
+| 0x10-0x1F | 기본 입출력 | GPIO, USART1 (POST 출력 자산) | |
+| 0x20-0x2F | 자체 검사 | 펌웨어 CRC, DTC 저장 영역 | 트랙 D |
+| 0x30-0x3F | CAN | CAN1 설정, 버스 참여 | 4-1 |
+| 0x40-0x4F | 애플리케이션 (예약) | 수신 필터, 인터럽트, OBD-II 처리 (이후 단계) | |
+| 0xAA | 부팅 완료 | 메인 루프 진입 | |
+| 0xE0-0xEF | 에러 | 0xE + 실패한 단계의 앞자리 | |
+| 0xFF | 사용 안 함 | | |
 
 ## 진행 코드
 
@@ -29,8 +29,11 @@
 | 0x03 | POST_CLOCK_OK | `SystemClock_Config()` 완료, 168 MHz | 클럭 설정 다음 |
 | 0x10 | POST_GPIO_OK | `MX_GPIO_Init()` 완료 | |
 | 0x11 | POST_UART_OK | `MX_USART1_UART1_Init()` 완료, 여기서부터 실제 출력 가능 | |
-| 0x20 | POST_CAN_INIT_OK | `MX_CAN1_Init()` 완료 (설정만) | |
-| 0x21 | POST_CAN_START_OK | `HAL_CAN_Start()` 완료 (버스 참여) | USER CODE 2 |
+| 0x20 | POST_SELFTEST_START | 자체 검사 시작 | 계획 (트랙 D) |
+| 0x21 | POST_FLASH_CRC_OK | 펌웨어 영역 CRC 일치 | 계획 (트랙 D) |
+| 0x22 | POST_DTC_AREA_OK | DTC 저장 영역 형식 확인 | 계획 (트랙 D) |
+| 0x30 | POST_CAN_INIT_OK | `MX_CAN1_Init()` 완료 (설정만) | 4-1 |
+| 0x31 | POST_CAN_START_OK | `HAL_CAN_Start()` 완료 (버스 참여) | 4-1 |
 | 0xAA | POST_BOOT_DONE | 부팅 완료, `while(1)` 진입 | USER CODE 2 끝 |
 
 ## 에러 코드
@@ -39,15 +42,18 @@
 |---|---|---|
 | 0xE0 | POST_ERR_CORE | 코어 단계(0x0_) 실패: HAL, Clock (HSE 16 MHz 안 켜짐 등) |
 | 0xE1 | POST_ERR_IO | 입출력 단계 (0x1_) 실패 | 
-| 0xE2 | POST_ERR_CAN | CAN 단계 (0x2_) 실패 |
+| 0xE2 | POST_ERR_SELFTEST | 자체 검사(0x2_) 실패 → **CAN을 켜지 않음** |
+| 0xE3 | POST_ERR_CAN | CAN 단계(0x3_) 실패 |
 
 에러 코드 바로 앞의 진행 코드를 같이 보면 정확한 위치를 알 수 있다.
 
 | 터미널에서 보인 순서 | 해석 |
 |---|---|
 | ... 11 E2 | `MX_CAN1_Init()`에서 실패 (설정 값 문제) |
-| ... 11 20 E2 | `HAL_CAN_Start()`에서 실패 (트랜시버 전원, RX 배선 등) |
-| ... 11 20 21 AA | 정상 부팅 |
+| ... 11 30 E3 | `HAL_CAN_Start()`에서 실패 (트랜시버 전원, RX 배선 등) |
+| ... 11 30 31 AA | 정상 부팅 (트랙 D 전) |
+| ... 11 20 E2 | 펌웨어 CRC 불일치 (트랙 D 후) |
+| ... 11 20 21 22 30 31 AA | 정상 부팅 (트랙 D 후) |
 
 ## 설계 의도 
 
@@ -66,19 +72,20 @@
 
 | 결정 | 근거 |
 |---|---|
-| **앞자리 = 단계** | 단계가 적어서 16진수 한 글자로 구분된다. `2x`가 보이면 표를 안 봐도 CAN 쪽이다 |
-| **부팅 순서대로 커짐** | 마지막 코드가 0x20이면 0x0_, 0x1_ 단계는 모두 통과했다는 뜻이 된다 |
+| **앞자리 = 단계** | 단계가 적어서 16진수 한 글자로 구분된다. `3x`가 보이면 표를 안 봐도 CAN 쪽이다 |
+| **부팅 순서대로 커짐** | 마지막 코드가 0x30이면 0x0_, 0x1_, 0x2_ 단계는 모두 통과했다는 뜻이 된다 |
+| **자체 검사(0x2_)를 CAN(0x3_)보다 먼저** | 펌웨어가 깨졌을 수 있는데 검사 전에 CAN 버스에 참여하면, 깨진 펌웨어가 버스에 엉뚱한 프레임을 보낼 수 있다. 차량 안전 표준(ISO 26262)도 안전 관련 시스템을 **쓰기 전에** 정상 상태인지 확인하도록 한다. 그래서 검사가 실패하면(0xE2) CAN을 아예 켜지 않는다 |
 | **0x00, 0xFF 안 씀** | 0x00은 초기화 안 된 변수의 기본값, 0xFF는 지워진 플래시 값이자 UART 선이 끊겨 계속 High일 때 읽히는 값이다. 진짜 코드와 헷갈리지 않게 비운다 |
-| **0x04–0x0B 예약** | 워치독 단계에서 리셋 원인(`RCC_CSR`)을 넣을 자리. 리셋 직후 바로 확인하는 값이라 코어 구간에 둔다 |
-| **0x30, 0x40 예약** | AMI가 OEM 구간을 비워 두듯, 이후 단계(DTC 저장, OBD-II 처리)의 자리를 미리 남긴다 |
-| **에러 = 0xE + 단계** | 단계가 적어서 한 구간으로 모았다. 뒷자리가 단계 번호와 같아 `E2` = "CAN 단계 에러"로 바로 읽힌다 |
+| **0x04–0x0B 예약** | 워치독 단계에서 리셋 원인(`RCC_CSR`)을 넣을 자리. AMI의 SEC 실행(0x01–0x0B)과 SEC 에러(0x0C–0x0F) 경계에 맞췄다 |
+| **0x40 예약** | AMI가 OEM 구간을 비워 두듯, 이후 단계(OBD-II 처리)의 자리를 미리 남긴다 |
+| **에러 = 0xE + 단계** | 단계가 적어서 한 구간으로 모았다. 뒷자리가 단계 번호와 같아 `E3` = "CAN 단계 에러"로 바로 읽힌다 |
 | **에러를 잘게 나누지 않음** | CubeMX 초기화 함수는 실패하면 모두 같은 `Error_Handler()`를 부른다. 에러 코드 하나로 위치를 다 표현하기 어려우니 **마지막 진행 코드 + 에러 코드**를 같이 본다 |
-| **0x20과 0x21을 나눔** | `MX_CAN1_Init()`(설정) 실패는 코드 문제, `HAL_CAN_Start()`(버스 참여) 실패는 배선·전원 문제라 원인이 다르다 |
+| **0x30과 0x31을 나눔** | `MX_CAN1_Init()`(설정) 실패는 코드 문제, `HAL_CAN_Start()`(버스 참여) 실패는 배선·전원 문제라 원인이 다르다 |
 | **0xAA = 부팅 완료** | 2진수 `10101010`이라 로직 분석기에서도 눈에 띈다. 부트 섹터 서명 `0x55AA`처럼 표시용 값으로 자주 쓰인다 |
 
 ### POST 코드는 표준이 아니다
 
-같은 0x20이라도 BIOS 회사와 메인보드마다 뜻이 다르다. 이 코드표도 **이 보드, 이 펌웨어에서만** 의미가 있다. 반대로 DTC(P0xxx 등)는 SAE J2012로 표준화되어 있다. 이 차이가 POST vs DTC 비교의 핵심 중 하나다.
+같은 0x30이라도 BIOS 회사와 메인보드마다 뜻이 다르다. 이 코드표도 **이 보드, 이 펌웨어에서만** 의미가 있다. 반대로 DTC(P0xxx 등)는 SAE J2012로 표준화되어 있다. 이 차이가 POST vs DTC 비교의 핵심 중 하나다.
 
 
 ## 변경 기록 
@@ -86,3 +93,12 @@
 | 날짜 | 단계 | 변경 |
 |---|---|---|
 | 2026-12-13 | 4-1 | 처음 작성 |
+| 2026-12-13 | 4-1 | 자체 검사(0x2_)와 CAN(0x3_) 순서 변경, 자체 검사 코드 계획 추가 (트랙 D) |
+
+## 참고
+- [AMI Aptio 4.x Status Codes](https://help.rm.com/_RMVirtual/Media/Downloads/D3332B_BIOS_POST_CODES.pdf)
+- [AMI Aptio V POST 코드 (Supermicro)](https://www.supermicro.com/manuals/other/AMI_AptioV_BIOS_POST_Codes_for_SM_Motherboards.pdf)
+- [Oracle Server X5-4: AMI 체크포인트 범위](https://docs.oracle.com/cd/E56388_01/html/E56396/gnwjq.html)
+- [Arm Zena: Safety Boot (사용 전 정상 상태 확인)](https://arm-zena-css.docs.arm.com/en/latest/design/safety_boot.html)
+- [OSDev Wiki: I/O 포트 (0x80)](https://wiki.osdev.org/I/O_Ports)
+- [RM0090: STM32F407 참조 매뉴얼 (RCC_CSR, USART, CRC)](https://www.st.com/resource/en/reference_manual/rm0090-stm32f405415-stm32f407417-stm32f427437-and-stm32f429439-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
