@@ -4,56 +4,69 @@
 - 출력: USART1 (PA9 TX), Mac 시리얼 터미널
 - 규칙: 부팅이 진행될수록 값이 커진다. 마지막으로 보인 코드 = 마지막으로 통과한 단계 
 
-## 범위 
+## 출력 형식 
 
+- 코드 하나 = 16진수 2자리 + 공백 (예: `11 `)
+- `AA`(부팅 완료)와 `E_`(에러) 뒤에는 줄바꿈 
+- USART1 초기화 전 코드(`01 ~ 03`)는 RAM에 보관했다가 USART1이 준비되면 순서대로 먼저 출력
+- Terminal: 115200 8N1, DTR/RTS 끔
+  ```bash
+  ~/.venvs/serial/bin/python -m serial.tools.miniterm /dev/cu.usbserial-5AE20059131 115200 --dtr 0 --rts 0
+  ```
+- 구현: `Core/Inc/post.h`, `Core/Src/post.c`
+
+
+## 범위
 | 범위 | 단계 | 우리 보드에서 하는 일 | 상태 |
 |---|---|---|---|
 | 0x00 | 사용 안 함 | | |
-| 0x01-0x0F | 코어 | 리셋 직후, HAL, 클럭 | |
-| 0x04–0x0B | 예약: 리셋 원인 (워치독 단계에서 추가) | | |
+| 0x01–0x03 | 코어 | 리셋 직후, HAL, 클럭 | 4-1 |
+| 0x04–0x0B | 예약: 리셋 원인 | `RCC_CSR` | 트랙 C (워치독) |
 | 0x0C–0x0F | 예약: 코어 | | |
-| 0x10-0x1F | 기본 입출력 | GPIO, USART1 (POST 출력 자산) | |
-| 0x20-0x2F | 자체 검사 | 펌웨어 CRC, DTC 저장 영역 | 트랙 D |
-| 0x30-0x3F | CAN | CAN1 설정, 버스 참여 | 4-1 |
-| 0x40-0x4F | 애플리케이션 (예약) | 수신 필터, 인터럽트, OBD-II 처리 (이후 단계) | |
-| 0xAA | 부팅 완료 | 메인 루프 진입 | |
-| 0xE0-0xEF | 에러 | 0xE + 실패한 단계의 앞자리 | |
+| 0x10–0x1F | 기본 입출력 | GPIO, USART1 (POST 출력 자신) | 4-1 |
+| 0x20–0x2F | 자체 검사 | 펌웨어 CRC, DTC 저장 영역 | 트랙 D |
+| 0x30–0x3F | CAN | CAN1 설정, 버스 참여 | 4-1 |
+| 0x40–0x4F | 예약: 애플리케이션 | 수신 필터, 인터럽트, OBD-II 처리 | 이후 단계 |
+| 0xAA | 부팅 완료 | 메인 루프 진입 | 4-1 |
+| 0xE0–0xEF | 에러 | 0xE + 실패한 단계의 앞자리 | |
 | 0xFF | 사용 안 함 | | |
 
 ## 진행 코드
-
-| 코드 | 이름 | 의미 | 위치 |
+| 코드 | 이름 | 의미 | 상태 |
 |---|---|---|---|
-| 0x01 | POST_RESET | `main()` 진입 (리셋 직후) | `main()` 첫 줄 |
-| 0x02 | POST_HAL_OK | `HAL_Init()` 완료, SysTick 동작 | `HAL_Init()` 다음 |
-| 0x03 | POST_CLOCK_OK | `SystemClock_Config()` 완료, 168 MHz | 클럭 설정 다음 |
-| 0x10 | POST_GPIO_OK | `MX_GPIO_Init()` 완료 | |
-| 0x11 | POST_UART_OK | `MX_USART1_UART1_Init()` 완료, 여기서부터 실제 출력 가능 | |
+| 0x01 | POST_RESET | `main()` 진입 (리셋 직후) | 4-1 |
+| 0x02 | POST_HAL_OK | `HAL_Init()` 완료, SysTick 동작 | 4-1 |
+| 0x03 | POST_CLOCK_OK | `SystemClock_Config()` 완료, 168 MHz | 4-1 |
+| 0x10 | POST_GPIO_OK | `MX_GPIO_Init()` 완료 | 4-1 |
+| 0x11 | POST_UART_OK | `MX_USART1_UART_Init()` 완료. 여기부터 실제 출력 가능 | 4-1 |
 | 0x20 | POST_SELFTEST_START | 자체 검사 시작 | 계획 (트랙 D) |
 | 0x21 | POST_FLASH_CRC_OK | 펌웨어 영역 CRC 일치 | 계획 (트랙 D) |
 | 0x22 | POST_DTC_AREA_OK | DTC 저장 영역 형식 확인 | 계획 (트랙 D) |
 | 0x30 | POST_CAN_INIT_OK | `MX_CAN1_Init()` 완료 (설정만) | 4-1 |
 | 0x31 | POST_CAN_START_OK | `HAL_CAN_Start()` 완료 (버스 참여) | 4-1 |
-| 0xAA | POST_BOOT_DONE | 부팅 완료, `while(1)` 진입 | USER CODE 2 끝 |
+| 0xAA | POST_BOOT_DONE | 부팅 완료, `while (1)` 진입 | 4-1 |
 
 ## 에러 코드
+| 코드 | 이름 | 의미 | 상태 |
+|---|---|---|---|
+| 0xE0 | POST_ERR_CORE | 코어 단계(0x0_) 실패: HAL, 클럭 (HSE 16 MHz 안 켜짐 등) | 4-1 |
+| 0xE1 | POST_ERR_IO | 입출력 단계(0x1_) 실패 | 4-1 |
+| 0xE2 | POST_ERR_SELFTEST | 자체 검사(0x2_) 실패 → **CAN을 켜지 않음** | 계획 (트랙 D) |
+| 0xE3 | POST_ERR_CAN | CAN 단계(0x3_) 실패 | 4-1 |
 
-| 코드 | 이름 | 의미 |
-|---|---|---|
-| 0xE0 | POST_ERR_CORE | 코어 단계(0x0_) 실패: HAL, Clock (HSE 16 MHz 안 켜짐 등) |
-| 0xE1 | POST_ERR_IO | 입출력 단계 (0x1_) 실패 | 
-| 0xE2 | POST_ERR_SELFTEST | 자체 검사(0x2_) 실패 → **CAN을 켜지 않음** |
-| 0xE3 | POST_ERR_CAN | CAN 단계(0x3_) 실패 |
 
+## 읽는 법
 에러 코드 바로 앞의 진행 코드를 같이 보면 정확한 위치를 알 수 있다.
 
-| 터미널에서 보인 순서 | 해석 |
+| 터미널에 보인 순서 | 해석 |
 |---|---|
-| ... 11 E2 | `MX_CAN1_Init()`에서 실패 (설정 값 문제) |
-| ... 11 30 E3 | `HAL_CAN_Start()`에서 실패 (트랜시버 전원, RX 배선 등) |
-| ... 11 30 31 AA | 정상 부팅 (트랙 D 전) |
-| ... 11 20 E2 | 펌웨어 CRC 불일치 (트랙 D 후) |
-| ... 11 20 21 22 30 31 AA | 정상 부팅 (트랙 D 후) |
+| … 11 E3 | `MX_CAN1_Init()`에서 실패 (설정 값 문제) |
+| … 11 30 E3 | `HAL_CAN_Start()`에서 실패 (RX가 버스를 조용하다고 읽지 못함) |
+| … 11 30 (E 코드 없이 멈춤) | `30` 다음 어딘가에 **갇힘** (4-1 실험 B) |
+| … 11 30 31 AA | 정상 부팅 (트랙 D 전) |
+| … 11 20 E2 | 펌웨어 CRC 불일치 (트랙 D 후) |
+| … 11 20 21 22 30 31 AA | 정상 부팅 (트랙 D 후) |
+
 
 ## 설계 의도 
 
@@ -93,12 +106,18 @@
 | 날짜 | 단계 | 변경 |
 |---|---|---|
 | 2026-12-13 | 4-1 | 처음 작성 |
+| 2026-12-13 | 4-1 | 0x04–0x0B 리셋 원인 예약 (트랙 C), 근거 추가 |
 | 2026-12-13 | 4-1 | 자체 검사(0x2_)와 CAN(0x3_) 순서 변경, 자체 검사 코드 계획 추가 (트랙 D) |
+| 2026-12-15 | 4-1 | 출력 형식, 에러 단계 계산 방식, 실험 결과를 반영한 읽는 법, 해결한 문제와 한계 정리 |
+
 
 ## 참고
 - [AMI Aptio 4.x Status Codes](https://help.rm.com/_RMVirtual/Media/Downloads/D3332B_BIOS_POST_CODES.pdf)
 - [AMI Aptio V POST 코드 (Supermicro)](https://www.supermicro.com/manuals/other/AMI_AptioV_BIOS_POST_Codes_for_SM_Motherboards.pdf)
 - [Oracle Server X5-4: AMI 체크포인트 범위](https://docs.oracle.com/cd/E56388_01/html/E56396/gnwjq.html)
+- [ASRock 디버그 코드표](https://www.asrock.com/Support/index.asp?cat=Debug)
+- [Intel EFI Status Codes Specification](https://www.intel.com/content/dam/www/public/us/en/documents/reference-guides/efi-status-codes-specification-v092.pdf)
 - [Arm Zena: Safety Boot (사용 전 정상 상태 확인)](https://arm-zena-css.docs.arm.com/en/latest/design/safety_boot.html)
 - [OSDev Wiki: I/O 포트 (0x80)](https://wiki.osdev.org/I/O_Ports)
 - [RM0090: STM32F407 참조 매뉴얼 (RCC_CSR, USART, CRC)](https://www.st.com/resource/en/reference_manual/rm0090-stm32f405415-stm32f407417-stm32f427437-and-stm32f429439-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
+- [ST GitHub: stm32f4xx_hal_uart.c (`gState`, 블로킹 전송)](https://github.com/STMicroelectronics/stm32f4xx-hal-driver/blob/master/Src/stm32f4xx_hal_uart.c)
