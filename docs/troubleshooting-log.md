@@ -12,6 +12,7 @@ DTC와 로그·지표가 완성되면 같은 문제를 다시 만들어서 마�
 | 4 | 2026-12-15 | 4-1 ⑥ | miniterm을 열기만 해도 보드가 리셋됨 | 열 때마다 `01 … AA` 한 줄 | 포트를 열 때 OS가 DTR/RTS를 잠깐 켰다가 miniterm이 끔 → 그 펄스가 RESET에 전달된 것으로 추정 | 문제 아님. 특성으로 기록 | 해당 없음 | |
 | 5 | 2026-12-15 | 4-1 ⑥ | CubeProgrammer `Activating device: KO` | 해당 없음 (부트로더 단계) | miniterm이 포트를 잡고 있었거나, 포트를 만지는 동안 부트로더가 엉뚱한 첫 바이트를 받음 | miniterm 끄기 → BOOT+RST 직후 Connect (Parity Even) | 해당 없음 | |
 | 6 | 2026-12-15 | 4-1 ⑥ | 새 코드가 적용되지 않은 것처럼 보임 | `01 02 03 10 11 30 01 02 03 10 11 30` | 실제로는 적용됨. 멈춘 경우 줄바꿈이 없어 두 번의 부팅이 한 줄에 붙어 보임 | `01` 앞 줄바꿈으로 개선 가능 (미적용) | 해당 없음 | |
+| 7 | 2026-12-16 | 4-2 ⑤-2 | SH-C30A를 다시 꽂은 뒤 `candump`에 아무것도 안 보임 | 해당 없음 (STM32는 정상 송신) | 뽑기 전에 켠 `candump`가 사라진 옛 장치(3번)에 붙어 있었음. 새 장치는 5번 | `candump` 다시 실행 | 해당 없음 | `ip -s link`의 RX 카운터가 50으로 늘어 있어 **수신은 정상**임을 바로 확인 |
 
 ## 도구 관련 (POST와 무관)
 | # | 날짜 | 증상 | 원인 | 해결 |
@@ -20,6 +21,8 @@ DTC와 로그·지표가 완성되면 같은 문제를 다시 만들어서 마�
 | T2 | 2026-12-14 | `screen`에서 `control + A`가 안 먹음 | 터미널 쪽에서 키가 전달되지 않음 | 다른 탭에서 세션 종료 |
 | T3 | 2026-12-15 | `pip install` → `externally-managed-environment` | Homebrew Python의 PEP 668 보호 | `~/.venvs/serial` 가상 환경 |
 | T4 | 2026-12-14 | `ip link … up type can bitrate 500000` → `Device or resource busy` | can0가 이미 UP 상태 | `down` 후 다시 설정하거나 그대로 사용 |
+| T5 | 2026-12-16 | `arm-none-eabi-nm: command not found` | 툴체인이 VS Code 확장 번들 안에 있고 PATH에 없음 (경로에 공백) | `~/.zshrc`에 따옴표로 감싼 경로를 PATH에 추가 |
+| T6 | 2026-12-16 | `nm`, `objdump`만 치면 엉뚱한 결과 | 접두사 없는 것은 Mac용 LLVM 도구 | `arm-none-eabi-` 접두사 도구 사용 |
 
 ## 지금까지의 관찰
 | POST가 잡은 것 | POST가 못 잡은 것 |
