@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "post.h"
+#include "can_rx.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -45,9 +46,7 @@ CAN_HandleTypeDef hcan1;
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
-CAN_TxHeaderTypeDef txHeader;                 // 보낼 프레임의 봉투 (ID, 길이 등)
-uint8_t txData[4] = {0x01, 0x02, 0x03, 0x04}; // 보낼 데이터 4 바이트 
-uint32_t txMailbox;                           // 어느 송신 메일박스에 들어갔는지 받아 올 변수
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -96,27 +95,31 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  post_code(POST_GPIO_OK);               /* 10: 여기서 보관해 둔 01 02 03도 같이 나감 */
-  post_code(POST_UART_OK);               /* 11 */
+  post_code(POST_GPIO_OK);                 /* 10 */
+  post_code(POST_UART_OK);                 /* 11 */
 
-  /* (트랙 D) 자체 검사 0x2_ 가 들어갈 자리 */
+  /* (트랙 D) 자체 검사 0x2_ 자리 */
 
-  post_phase(0x3);                       /* 이제 CAN 단계 */
-  MX_CAN1_Init(); // CubeMX에서 호출을 안하니 직접 호출 
-  post_code(POST_CAN_INIT_OK);           /* 30 */
+  post_phase(0x3);                         /* 이제 CAN 단계 */
+  MX_CAN1_Init();
+  post_code(POST_CAN_INIT_OK);             /* 30 */
 
-  if (HAL_CAN_Start(&hcan1) != HAL_OK) {  // CAN을 초기화 모드에서 정상 모드로 전환 
-    Error_Handler();                      // 실패하면 여기서 멈춤 
+  if (HAL_CAN_Start(&hcan1) != HAL_OK) {
+    Error_Handler();                       /* E3 */
   }
-  post_code(POST_CAN_START_OK);          /* 31 */
+  post_code(POST_CAN_START_OK);            /* 31 */
 
-  txHeader.StdId = 0x321;                 // 11 Bit 표준 ID
-  txHeader.IDE = CAN_ID_STD;              // 표준 ID 사용 (확장 ID 아님)
-  txHeader.RTR = CAN_RTR_DATA;            //  데이터 프레임 (원격 요청 아님)
-  txHeader.DLC = 4;                       //  데이터 길이 4 바이트 
-  txHeader.TransmitGlobalTime = DISABLE; 
+  if (can_rx_config_filter(&hcan1) != HAL_OK) {
+    Error_Handler();                       /* E3 */
+  }
+  post_code(POST_CAN_FILTER_OK);           /* 32 */
 
-  post_code(POST_BOOT_DONE);             /* AA: 부팅 완료, 줄바꿈 */
+  if (can_rx_start_irq(&hcan1) != HAL_OK) {
+    Error_Handler();                       /* E3 */
+  }
+  post_code(POST_CAN_RX_IRQ_OK);           /* 33 */
+
+  post_code(POST_BOOT_DONE);               /* AA */
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -126,11 +129,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    if (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) > 0) {              // 빈 송신 메일박스가 있으면 
-      HAL_CAN_AddTxMessage(&hcan1, &txHeader, txData, &txMailbox);  // 프레임을 넣는다
-    }
-    txData[0]++;        // 첫 바이트를 1씩 늘려서, 받는 쪽에서 새 프레임인지 알 수 있게 
-    HAL_Delay(1000);    // 1초 대기
+    can_rx_print_pending();
   }
   /* USER CODE END 3 */
 }
