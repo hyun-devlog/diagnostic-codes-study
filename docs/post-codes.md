@@ -44,6 +44,8 @@
 | 0x22 | POST_DTC_AREA_OK | DTC 저장 영역 형식 확인 | 계획 (트랙 D) |
 | 0x30 | POST_CAN_INIT_OK | `MX_CAN1_Init()` 완료 (설정만) | 4-1 |
 | 0x31 | POST_CAN_START_OK | `HAL_CAN_Start()` 완료 (버스 참여) | 4-1 |
+| 0x32 | POST_CAN_FILTER_OK | `HAL_CAN_ConfigFilter()` 호출 성공 (Bank 0, 16-bit ID List Mode, FIFO0 할당) | `31 E3` → 필터 설정값 및 `CAN_FILTER_ENABLE` 설정 확인 |
+| 0x33 | POST_CAN_RX_IRQ_OK | `HAL_CAN_ActivateNotification()` 호출 성공 (FIFO0 Message Pending 인터럽트 활성화) | `32 E3` → Notification 설정 확인 |
 | 0xAA | POST_BOOT_DONE | 부팅 완료, `while (1)` 진입 | 4-1 |
 
 ## 에러 코드
@@ -67,6 +69,12 @@
 | … 11 20 E2 | 펌웨어 CRC 불일치 (트랙 D 후) |
 | … 11 20 21 22 30 31 AA | 정상 부팅 (트랙 D 후) |
 
+### 정상 부팅 순서
+
+| 적용 step | 정상 출력 |
+|---|---|
+| 04-1 ~ 04-2 | `01 02 03 10 11 30 31 AA` |
+| 05 ~ (현재) | `01 02 03 10 11 30 31 32 33 AA` |
 
 ## 설계 의도 
 
@@ -109,6 +117,7 @@
 | 2026-12-13 | 4-1 | 0x04–0x0B 리셋 원인 예약 (트랙 C), 근거 추가 |
 | 2026-12-13 | 4-1 | 자체 검사(0x2_)와 CAN(0x3_) 순서 변경, 자체 검사 코드 계획 추가 (트랙 D) |
 | 2026-12-15 | 4-1 | 출력 형식, 에러 단계 계산 방식, 실험 결과를 반영한 읽는 법, 해결한 문제와 한계 정리 |
+| 2026-12-17 | 05 | 0x32, 0x33 추가 (CAN filter, RX interrupt) |
 
 
 ## 참고

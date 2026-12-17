@@ -1,0 +1,11 @@
+--- forcing DTR inactive
+--- forcing RTS inactive
+--- Miniterm on /dev/cu.usbserial-5AE20059131  115200,8,N,1 ---
+--- Quit: Ctrl+] | Menu: Ctrl+T | Help: Ctrl+T followed by Ctrl+H ---
+01
+ 02 03 10 11 30 31 32 33 AA
+01
+ 02 03 10 11 30 31 32 33 AA
+RX 7DF [8] 02 01 05 00 00 00 00 00
+
+--- exit ---

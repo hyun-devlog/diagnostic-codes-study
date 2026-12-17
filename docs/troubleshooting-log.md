@@ -13,6 +13,9 @@ DTC와 로그·지표가 완성되면 같은 문제를 다시 만들어서 마�
 | 5 | 2026-12-15 | 4-1 ⑥ | CubeProgrammer `Activating device: KO` | 해당 없음 (부트로더 단계) | miniterm이 포트를 잡고 있었거나, 포트를 만지는 동안 부트로더가 엉뚱한 첫 바이트를 받음 | miniterm 끄기 → BOOT+RST 직후 Connect (Parity Even) | 해당 없음 | |
 | 6 | 2026-12-15 | 4-1 ⑥ | 새 코드가 적용되지 않은 것처럼 보임 | `01 02 03 10 11 30 01 02 03 10 11 30` | 실제로는 적용됨. 멈춘 경우 줄바꿈이 없어 두 번의 부팅이 한 줄에 붙어 보임 | `01` 앞 줄바꿈으로 개선 가능 (미적용) | 해당 없음 | |
 | 7 | 2026-12-16 | 4-2 ⑤-2 | SH-C30A를 다시 꽂은 뒤 `candump`에 아무것도 안 보임 | 해당 없음 (STM32는 정상 송신) | 뽑기 전에 켠 `candump`가 사라진 옛 장치(3번)에 붙어 있었음. 새 장치는 5번 | `candump` 다시 실행 | 해당 없음 | `ip -s link`의 RX 카운터가 50으로 늘어 있어 **수신은 정상**임을 바로 확인 |
+| 8 | `script … python3 -m serial.tools.miniterm` 실행 시 `No module named 'serial'` 오류 발생 | 터미널과 `script` 실행 환경에서 참조하는 Python 인터프리터가 상이함(Anaconda, Homebrew 3.14). 두 환경 모두 `pyserial`이 설치되어 있지 않음 | 전용 가상 환경(`~/venvs/serial`)을 구성하여 `pyserial` 설치. `~/venvs/serial/bin/python -m serial.tools.miniterm`과 같이 인터프리터 경로를 명시하여 실행 |
+| 9 | STM32CubeProgrammer 연결 시 `Timeout error … acknowledgement`, `Activating device: KO` 오류 발생 | STM32가 Bootloader 모드로 진입하지 않은 상태에서 연결을 시도함. 최초 연결 실패 이후 Reset 없이 재연결 시도 | BOOT 버튼을 누른 상태에서 RST 버튼을 누른 후 BOOT 버튼 해제. 1~2초 이내에 Connect 수행. 연결 실패 시 Reset 절차부터 재수행 |
+| 10 | Raspberry Pi 5 전원 버튼을 누르면 LED가 녹색에서 적색(Standby)으로 즉시 전환되며 부팅 실패 | 공급 전압 부족으로 추정. 부팅 실패 시점의 상태가 `get_throttled`에 기록되지 않아 정확한 원인은 확인하지 못함 | (실제 수행한 조치 기재) 이후 정상 부팅 확인. `vcgencmd get_throttled` = `0x0`, `pmic_read_adc EXT5V_V` = 5.018 V 확인. 동일 문제 재발 시 27 W(5 V, 5 A) 전원 어댑터로 교체 예정 |
 
 ## 도구 관련 (POST와 무관)
 | # | 날짜 | 증상 | 원인 | 해결 |
@@ -23,6 +26,11 @@ DTC와 로그·지표가 완성되면 같은 문제를 다시 만들어서 마�
 | T4 | 2026-12-14 | `ip link … up type can bitrate 500000` → `Device or resource busy` | can0가 이미 UP 상태 | `down` 후 다시 설정하거나 그대로 사용 |
 | T5 | 2026-12-16 | `arm-none-eabi-nm: command not found` | 툴체인이 VS Code 확장 번들 안에 있고 PATH에 없음 (경로에 공백) | `~/.zshrc`에 따옴표로 감싼 경로를 PATH에 추가 |
 | T6 | 2026-12-16 | `nm`, `objdump`만 치면 엉뚱한 결과 | 접두사 없는 것은 Mac용 LLVM 도구 | `arm-none-eabi-` 접두사 도구 사용 |
+| T7 | `vcgencmd get_throttled`, `vcgencmd pmic_read_adc EXT5V_V` | Raspberry Pi 5의 전원 상태 확인 (저전압 발생 이력 및 5 V 공급 전압 측정) |
+| T8 | `arm-none-eabi-objdump -s -j .isr_vector`, `arm-none-eabi-nm` | Vector Table의 특정 IRQ 항목에 등록된 인터럽트 핸들러 확인 |
+
+T7 확인
+![raspberrypi_voltage](img/raspberrypi_voltage.png)
 
 ## 지금까지의 관찰
 | POST가 잡은 것 | POST가 못 잡은 것 |
@@ -36,3 +44,9 @@ DTC와 로그·지표가 완성되면 같은 문제를 다시 만들어서 마�
 - 실험으로 일부러 만든 고장은 단계 칸에 `(실험 S번호)`를 붙인다
 - "DTC로는?", "지표로는?" 열: 같은 문제가 그 방식으로 잡히는지, 어떤 코드·값인지, 잡히지 않는다면 왜인지
 - POST와 무관한 도구 문제는 "도구 관련" 표에 따로 적는다
+
+## 관찰 사항
+
+- (05) `ip -statistics`의 `RX dropped`는 `can0`의 프레임을 수신하는 소켓(`candump` 등)이 없는 상태에서 프레임이 수신될 때 증가하였다.
+- (05) `candump` 재실행 시 `tee`는 기존 로그 파일을 덮어쓰므로, 기존 로그를 유지하면서 추가 기록하려면 `tee -a`를 사용해야 한다.
+- (05) CAN 프레임의 정상적인 송신 완료에는 수신 노드의 ACK 응답이 필요하다. 따라서 `TX packets`가 증가하고 `TX errors`가 0으로 유지된 결과를 근거로 수신 노드의 ACK 응답이 정상적으로 이루어진 것으로 판단하였다.
