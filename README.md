@@ -54,7 +54,7 @@ STM32F407로 진단 코드를 내보내는 장치를 직접 만들고, Raspberry
 - [x] 05. CAN 수신 필터 설정 및 프레임 수신 검증
 
 ### Part 3. DTC 인코딩 및 디코딩 (C++) 
-- [ ] 06. CMake 프로젝트 구성 및 `decodeDtc()` 구현 
+- [x] 06. CMake 프로젝트 구성 및 `decodeDtc()` 구현 
 - [ ] 07. `encodeDtc()`, `decodeDtcList()` 구현 및 GoogleTest 기반 단위 테스트 
 
 ### Part 4. ECU 진단 응답 구현 (STM32) 
