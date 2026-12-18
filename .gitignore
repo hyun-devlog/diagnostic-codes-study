@@ -1,0 +1,12 @@
+# Editor / OS
+.vscode/
+.DS_Store
+
+# C++ scanner (CMake out-of-source build)
+scanner/build/
+
+# Python (verify/, step 10~)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
